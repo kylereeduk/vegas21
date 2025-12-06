@@ -8,12 +8,12 @@ Vegas 2.1 CLI Dispatcher
 """
 
 import sys
-from vegas21.src.backfill.backfill_engine import run as backfill_run
-from vegas21.src.qscore.qscore_engine import run as qscore_run
-from vegas21.src.supervisors.supervisor_health import run as health_run
-from vegas21.src.reports.s3_report_writer import write_portfolio
-from vegas21.src.strategy.strategy_engine import process_signal
-from vegas21.src.core.logging import log
+from src.backfill.backfill_engine import run as backfill_run
+from src.qscore.qscore_engine import run as qscore_run
+from src.supervisors.supervisor_health import run as health_run
+from src.reports.s3_report_writer import write_portfolio
+from src.strategy.strategy_engine import process_signal
+from src.core.logging import log
 
 def run_cli():
     if len(sys.argv) < 2:

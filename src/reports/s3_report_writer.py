@@ -8,9 +8,9 @@ S3 Report Writer
 """
 
 import boto3
-from vegas21.src.core.logging import log
-from vegas21.src.core.config import Config
-from vegas21.src.reports.portfolio_exporter import export as export_portfolio
+from src.core.logging import log
+from src.core.config import Config
+from src.reports.portfolio_exporter import export as export_portfolio
 
 s3 = boto3.client('s3')
 BUCKET = Config.require('S3_REPORT_BUCKET')

@@ -11,8 +11,8 @@ Lambda Deployment Utility
 import os
 import zipfile
 import boto3
-from vegas21.src.core.logging import log
-from vegas21.src.core.config import Config
+from src.core.logging import log
+from src.core.config import Config
 
 lambda_client = boto3.client('lambda')
 

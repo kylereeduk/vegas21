@@ -8,9 +8,9 @@ Lambda: Daily Price Ingestion
 """
 
 import json
-from vegas21.src.services.fmp_client import get_daily_prices
-from vegas21.src.core.database import execute
-from vegas21.src.core.logging import log
+from src.services.fmp_client import get_daily_prices
+from src.core.database import execute
+from src.core.logging import log
 
 def handler(event, context):
     log('daily_ingest_event', raw=event)

@@ -7,9 +7,9 @@ Alert Dispatcher
 - Sends alerts through alert_engine
 """
 
-from vegas21.src.alerts.alert_rules import quota_rule, backlog_rule, integrity_rule, ig_health_rule
-from vegas21.src.alerts.alert_engine import send_alert
-from vegas21.src.core.logging import log
+from src.alerts.alert_rules import quota_rule, backlog_rule, integrity_rule, ig_health_rule
+from src.alerts.alert_engine import send_alert
+from src.core.logging import log
 
 def dispatch(supervisor_name: str, data: dict):
     rules = [quota_rule, backlog_rule, integrity_rule, ig_health_rule]

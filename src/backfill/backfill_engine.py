@@ -8,9 +8,9 @@ Backfill Engine
 - Writes candles and fundamentals into Neon
 """
 
-from vegas21.src.services.fmp_client import get_daily_prices, get_fundamentals
-from vegas21.src.core.database import execute
-from vegas21.src.core.logging import log
+from src.services.fmp_client import get_daily_prices, get_fundamentals
+from src.core.database import execute
+from src.core.logging import log
 
 def backfill_daily(ticker: str, years: int = 5):
     log('backfill_daily_start', ticker=ticker, years=years)

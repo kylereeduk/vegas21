@@ -10,7 +10,7 @@ CI Validator
 
 import os
 import importlib
-from vegas21.src.core.logging import log
+from src.core.logging import log
 
 REQUIRED_DIRS = [
     'src/core',

@@ -10,8 +10,8 @@ Lambda: Ingestion Router
 
 import json
 import boto3
-from vegas21.src.core.logging import log
-from vegas21.src.core.config import Config
+from src.core.logging import log
+from src.core.config import Config
 
 sqs = boto3.client('sqs')
 

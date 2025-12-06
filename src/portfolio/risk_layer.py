@@ -8,8 +8,8 @@ Vegas 2.1 Portfolio Risk Layer
 - Blocks oversized orders
 """
 
-from vegas21.src.core.logging import log
-from vegas21.src.core.exceptions import APICallError
+from src.core.logging import log
+from src.core.exceptions import APICallError
 
 MAX_EXPOSURE = 50000  # £
 MAX_TRADE_SIZE = 5    # £ per point

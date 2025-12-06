@@ -7,9 +7,9 @@ Supervisor Agent: Data Integrity (Hard Enforcement)
 - Raises hard failure (NMI) if corruption detected
 """
 
-from vegas21.src.core.database import fetch_all
-from vegas21.src.core.logging import log
-from vegas21.src.core.exceptions import IntegrityError
+from src.core.database import fetch_all
+from src.core.logging import log
+from src.core.exceptions import IntegrityError
 
 CHECKS = [
     {

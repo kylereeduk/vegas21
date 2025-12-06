@@ -7,9 +7,9 @@ Option B: Full sync from go-live forward
 """
 
 import json
-from vegas21.src.services.ig_portfolio import IGPortfolio
-from vegas21.src.core.database import execute
-from vegas21.src.core.logging import log
+from src.services.ig_portfolio import IGPortfolio
+from src.core.database import execute
+from src.core.logging import log
 
 def handler(event, context):
     log('portfolio_sync_start')

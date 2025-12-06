@@ -9,8 +9,8 @@ TradingView Signal Router
 """
 
 import json
-from vegas21.src.core.logging import log
-from vegas21.src.strategy.strategy_engine import process_signal
+from src.core.logging import log
+from src.strategy.strategy_engine import process_signal
 
 REQUIRED_FIELDS = ['epic', 'direction', 'size', 'level']
 

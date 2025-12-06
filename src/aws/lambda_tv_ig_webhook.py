@@ -9,8 +9,8 @@ Lambda: TradingView → IG Execution Webhook
 """
 
 import json
-from vegas21.src.services.ig_api import IGClient
-from vegas21.src.core.logging import log
+from src.services.ig_api import IGClient
+from src.core.logging import log
 
 def handler(event, context):
     log('tv_webhook_received', raw=event)

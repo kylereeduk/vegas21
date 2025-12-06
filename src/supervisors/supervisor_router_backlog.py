@@ -8,8 +8,8 @@ Supervisor Agent: Router Backlog Monitor
 """
 
 import boto3
-from vegas21.src.core.config import Config
-from vegas21.src.core.logging import log
+from src.core.config import Config
+from src.core.logging import log
 
 sqs = boto3.client('sqs')
 

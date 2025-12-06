@@ -7,9 +7,9 @@ Q‑Score Engine
 - Writes raw + computed metrics to Neon
 """
 
-from vegas21.src.core.database import execute
-from vegas21.src.core.logging import log
-from vegas21.src.services.fmp_client import get_fundamentals
+from src.core.database import execute
+from src.core.logging import log
+from src.services.fmp_client import get_fundamentals
 
 def compute_components(f):
     return {

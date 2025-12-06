@@ -2,8 +2,8 @@
 # Project: Vegas 2.1 | File: lambda_cleanup_intraday.py | Author: Kyle × Guru | Version: 2.1 | Date: 2025-12-04
 
 import json
-from vegas21.src.core.database import execute
-from vegas21.src.core.logging import log
+from src.core.database import execute
+from src.core.logging import log
 
 def handler(event, context):
     days = event.get('days', 10)

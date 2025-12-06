@@ -7,8 +7,8 @@ Migration Applier
 - Applies pending migrations
 """
 
-from vegas21.src.core.migration_manager import run_migrations
-from vegas21.src.core.logging import log
+from src.core.migration_manager import run_migrations
+from src.core.logging import log
 
 def apply():
     res = run_migrations()

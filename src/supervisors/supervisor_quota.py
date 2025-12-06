@@ -8,8 +8,8 @@ Supervisor Agent: FMP Quota Monitor
 - Flags nearing-limit conditions
 """
 
-from vegas21.src.core.logging import log
-from vegas21.src.services.fmp_client import get_quote
+from src.core.logging import log
+from src.services.fmp_client import get_quote
 from time import time
 
 def run():

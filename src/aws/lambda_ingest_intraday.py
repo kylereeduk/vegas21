@@ -8,9 +8,9 @@ Lambda: Intraday Price Ingestion
 """
 
 import json
-from vegas21.src.services.fmp_client import _get
-from vegas21.src.core.database import execute
-from vegas21.src.core.logging import log
+from src.services.fmp_client import _get
+from src.core.database import execute
+from src.core.logging import log
 
 def handler(event, context):
     log('intraday_ingest_event', raw=event)

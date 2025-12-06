@@ -3,10 +3,10 @@
 
 import json
 import boto3
-from vegas21.src.core.database import fetch_one
-from vegas21.src.core.logging import log
-from vegas21.src.services.fmp_client import get_quote
-from vegas21.src.services.ig_api import IGClient
+from src.core.database import fetch_one
+from src.core.logging import log
+from src.services.fmp_client import get_quote
+from src.services.ig_api import IGClient
 
 def handler(event, context):
     results = {}

@@ -8,9 +8,9 @@ Vegas 2.1 Local Portfolio Sync Engine
 - Updates Neon with enriched metrics
 """
 
-from vegas21.src.services.ig_portfolio import IGPortfolio
-from vegas21.src.core.database import execute
-from vegas21.src.core.logging import log
+from src.services.ig_portfolio import IGPortfolio
+from src.core.database import execute
+from src.core.logging import log
 
 def compute_exposure(direction: str, size: float, level: float):
     mult = 1 if direction.upper() == 'BUY' else -1

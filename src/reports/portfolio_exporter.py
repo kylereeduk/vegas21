@@ -7,8 +7,8 @@ Portfolio Exporter
 - Returns CSV + JSON structures
 """
 
-from vegas21.src.core.database import fetch_all
-from vegas21.src.core.logging import log
+from src.core.database import fetch_all
+from src.core.logging import log
 import csv
 import io
 import json

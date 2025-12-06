@@ -7,7 +7,7 @@ Vegas 2.1 Main Entry
 - Central execution point for all modules
 """
 
-from vegas21.src.cli import run_cli
+from src.cli import run_cli
 
 if __name__ == '__main__':
     run_cli()

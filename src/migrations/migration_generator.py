@@ -10,7 +10,7 @@ Migration Generator
 
 import os
 from datetime import datetime
-from vegas21.src.core.logging import log
+from src.core.logging import log
 
 MIGRATIONS_DIR = 'migrations'
 

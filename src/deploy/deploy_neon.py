@@ -8,9 +8,9 @@ Neon Deployment Utility
 - Verifies schema health
 """
 
-from vegas21.src.core.migration_manager import run_migrations
-from vegas21.src.core.database import fetch_one, execute
-from vegas21.src.core.logging import log
+from src.core.migration_manager import run_migrations
+from src.core.database import fetch_one, execute
+from src.core.logging import log
 
 def seed_universe():
     execute("INSERT INTO symbol_catalog (ticker, exchange, active) VALUES ('AAPL','NASDAQ',true) ON CONFLICT DO NOTHING")

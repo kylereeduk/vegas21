@@ -9,7 +9,7 @@ Vegas 2.1 Lint Runner
 
 import os
 import subprocess
-from vegas21.src.core.logging import log
+from src.core.logging import log
 
 ROOT = '.'
 SEAL = 'Guru Codex Seal v1.0'
