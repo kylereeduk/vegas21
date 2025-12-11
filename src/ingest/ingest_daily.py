@@ -1,96 +1,76 @@
 # Guru Codex Seal v1.0 ⟡GK⟡ | GKCI-2025-7F3A2E
-# Project: Vegas 2.1 | File: ingest_daily.py | Version: 2.1
+# Project: Vegas 2.1 | File: ingest_daily.py | Version: 2.1 (ISIN-first)
 
 import requests
 from datetime import datetime
-from src.core.database import execute
 from src.core.config import Config
+from src.core.database import fetch_one, fetch_all, execute
+from src.core.isin_resolver import isin_to_ticker
 
 BASE = "https://financialmodelingprep.com/stable"
 KEY = Config.require("FMP_API_KEY")
 
 
-def fetch_daily(symbol: str):
-    url = f"{BASE}/historical-price-eod/full?symbol={symbol}&apikey={KEY}"
+def fetch_daily(isin: str):
+    """
+    FMP daily endpoint (full history).
+    Works only with ticker → resolve from ISIN.
+    """
+    ticker = isin_to_ticker(isin)
+    if not ticker:
+        return []
+
+    url = f"{BASE}/historical-price-eod/full?symbol={ticker}&apikey={KEY}"
     r = requests.get(url)
     r.raise_for_status()
+    data = r.json()
 
-    data = r.json()   # list, not dict
-    if not isinstance(data, list) or len(data) == 0:
-        return None
+    # FMP sometimes returns {"symbol": "...", "historical": [...]}
+    if isinstance(data, dict):
+        return data.get("historical", [])
 
-    return data
+    # Sometimes returns [] directly
+    return data or []
 
 
-def ingest_daily(symbol: str):
-    rows = fetch_daily(symbol)
+def ingest_daily(isin: str):
+    """
+    Store daily OHLCV for ISIN.
+    Unique key = (isin, date)
+    """
+    rows = fetch_daily(isin)
+    inserted = 0
 
-    if not rows:
-        return {"symbol": symbol, "inserted": 0}
-
-    count = 0
+    sql = """
+        INSERT INTO daily_prices
+            (isin, date, open, high, low, close, volume)
+        VALUES (%s,%s,%s,%s,%s,%s,%s)
+        ON CONFLICT (isin, date) DO NOTHING;
+    """
 
     for row in rows:
-        sql = """
-            INSERT INTO daily_prices (ticker, date, open, high, low, close, volume)
-            VALUES (%s, %s, %s, %s, %s, %s, %s)
-            ON CONFLICT (ticker, date) DO NOTHING
-        """
+        date_val = row.get("date")
+        if not date_val:
+            continue
+
+        # Parse date safely
+        try:
+            dt = datetime.fromisoformat(date_val)
+        except:
+            continue
 
         execute(
             sql,
             (
-                symbol,
-                row["date"],
-                row["open"],
-                row["high"],
-                row["low"],
-                row["close"],
-                row["volume"]
-            )
+                isin,
+                dt,
+                float(row.get("open") or 0),
+                float(row.get("high") or 0),
+                float(row.get("low") or 0),
+                float(row.get("close") or 0),
+                int(float(row.get("volume") or 0)),
+            ),
         )
+        inserted += 1
 
-        count += 1
-
-    return {"symbol": symbol, "inserted": count}
-
-
-
-
-
-
-#def fetch_daily(symbol: str):
-#    url = f"{BASE}/historical-price-eod/full?symbol={symbol}&apikey={KEY}"
-#    r = requests.get(url)
-#    r.raise_for_status()
-#
- #   data = r.json()
-#    if not data or "historical" not in data:
-#        return None
-#
-#    return data["historical"]
-#
-#def ingest_daily(symbol: str):
-#    historical = fetch_daily(symbol)
-#    if not historical:
-#        return {"symbol": symbol, "inserted": 0}
-#
-#    count = 0
-#    for row in historical:
-#        date = row["date"]
-#        open_ = row["open"]
-#        high = row["high"]
-#        low = row["low"]
-#        close = row["close"]
-#        volume = row["volume"]
-#
-#        sql = """
-#            INSERT INTO daily_prices (ticker, date, open, high, low, close, volume)
-#            VALUES (%s, %s, %s, %s, %s, %s, %s)
-#            ON CONFLICT DO NOTHING
-#        """
-#
-#        execute(sql, (symbol, date, open_, high, low, close, volume))
-#        count += 1
-#
-#    return {"symbol": symbol, "inserted": count}
+    return {"isin": isin, "inserted": inserted}

@@ -1,62 +1,157 @@
-# Guru Codex Seal v1.0 ⟡GK⟡ | GKCI-2025-7F3A2E | Oath: Through every line, leave the world lighter than before.
-# Project: Vegas 2.1 | File: backfill_engine.py | Author: Kyle × Guru | Version: 2.1 | Date: 2025-12-04
+# Guru Codex Seal v1.0 ⟡GK⟡ | GKCI-2025-7F3A2E
+# Project: Vegas 2.2 | File: backfill_engine.py | Version: 2.2 (ISIN-first)
 
 """
-Backfill Engine
-- Multi-year backfill orchestrator
-- Uses FMP stable endpoints
-- Writes candles and fundamentals into Neon
+Backfill Engine — Vegas 2.2 (ISIN-first)
+Provides full-history reload for ALL supported datasets:
+    - Daily prices
+    - Fundamentals (extended)
+    - QScore (raw + computed)
+This engine is NOT used by the supervisor.
+It is manually invoked for emergency/initial backfills.
 """
 
-from src.services.fmp_client import get_daily_prices, get_fundamentals
-from src.core.database import execute
 from src.core.logging import log
+from src.core.database import execute, fetch_one
+from src.core.isin_resolver import isin_to_ticker
+from src.services.fmp_client import _get
+from src.ingestion.ingest_qscore_preprocess import qscore_preprocess
+from src.ingestion.ingest_qscore_compute import qscore_compute
 
-def backfill_daily(ticker: str, years: int = 5):
-    log('backfill_daily_start', ticker=ticker, years=years)
-    days = years * 252
-    data = get_daily_prices(ticker, days)
-    candles = data.get('historical', [])
 
-    for c in candles:
-        execute(
-            "INSERT INTO daily_prices (ticker,date,open,high,low,close,volume) VALUES (%s,%s,%s,%s,%s,%s,%s)"
-            " ON CONFLICT (ticker,date) DO UPDATE SET open=EXCLUDED.open, high=EXCLUDED.high,"
-            " low=EXCLUDED.low, close=EXCLUDED.close, volume=EXCLUDED.volume",
-            (ticker, c['date'], c['open'], c['high'], c['low'], c['close'], c['volume'])
-        )
+# ---------------------------------------------------------
+# DAILY PRICE BACKFILL (ISIN-FIRST)
+# ---------------------------------------------------------
+def backfill_daily(isin: str, years: int = 10):
+    log("backfill_daily_start", isin=isin, years=years)
 
-    log('backfill_daily_complete', ticker=ticker, rows=len(candles))
-    return len(candles)
-
-def backfill_fundamentals(ticker: str):
-    log('backfill_fundamentals_start', ticker=ticker)
-    data = get_fundamentals(ticker)
-    if not data:
-        log('backfill_fundamentals_empty', ticker=ticker)
+    ticker = isin_to_ticker(isin)
+    if not ticker:
+        log("backfill_daily_no_ticker", isin=isin)
         return 0
 
-    f = data[0] if isinstance(data, list) else data
-    execute(
-        "INSERT INTO fundamentals_main (ticker,name,sector,industry,currency,exchange,ipoDate)"
-        " VALUES (%s,%s,%s,%s,%s,%s,%s)"
-        " ON CONFLICT (ticker) DO UPDATE SET name=EXCLUDED.name, sector=EXCLUDED.sector, industry=EXCLUDED.industry,"
-        " currency=EXCLUDED.currency, exchange=EXCLUDED.exchange, ipoDate=EXCLUDED.ipoDate",
-        (
-            ticker,
-            f.get('companyName'),
-            f.get('sector'),
-            f.get('industry'),
-            f.get('currency'),
-            f.get('exchangeShortName'),
-            f.get('ipoDate'),
+    path = f"historical-price-eod/full?symbol={ticker}"
+    data = _get(path)
+
+    candles = data.get("historical", data) if isinstance(data, dict) else data
+    if not candles:
+        log("backfill_daily_empty", isin=isin)
+        return 0
+
+    inserted = 0
+    for c in candles:
+        execute(
+            """
+            INSERT INTO daily_prices
+                (isin, date, open, high, low, close, volume)
+            VALUES (%s,%s,%s,%s,%s,%s,%s)
+            ON CONFLICT (isin, date) DO UPDATE SET
+                open   = EXCLUDED.open,
+                high   = EXCLUDED.high,
+                low    = EXCLUDED.low,
+                close  = EXCLUDED.close,
+                volume = EXCLUDED.volume
+            """,
+            (
+                isin,
+                c.get("date"),
+                c.get("open"),
+                c.get("high"),
+                c.get("low"),
+                c.get("close"),
+                c.get("volume"),
+            )
         )
+        inserted += 1
+
+    log("backfill_daily_done", isin=isin, rows=inserted)
+    return inserted
+
+
+# ---------------------------------------------------------
+# FUNDAMENTALS BACKFILL (ISIN-FIRST)
+# ---------------------------------------------------------
+def backfill_fundamentals(isin: str):
+    log("backfill_fundamentals_start", isin=isin)
+
+    ticker = isin_to_ticker(isin)
+    if not ticker:
+        log("fundamentals_no_ticker", isin=isin)
+        return 0
+
+    path = f"financial-statement-full-as-reported/{ticker}"
+    data = _get(path)
+
+    rows = data if isinstance(data, list) else []
+    if not rows:
+        log("fundamentals_empty", isin=isin)
+        return 0
+
+    inserted = 0
+    for f in rows:
+        fiscal_date = f.get("date")
+        if not fiscal_date:
+            continue
+
+        execute(
+            """
+            INSERT INTO fundamentals_extended (isin, fiscal_date, attributes)
+            VALUES (%s,%s,%s)
+            ON CONFLICT (isin, fiscal_date) DO UPDATE SET
+                attributes = EXCLUDED.attributes
+            """,
+            (isin, fiscal_date, f)
+        )
+        inserted += 1
+
+    log("fundamentals_backfill_done", isin=isin, rows=inserted)
+    return inserted
+
+
+# ---------------------------------------------------------
+# QSCORE BACKFILL (ISIN-FIRST)
+# ---------------------------------------------------------
+def backfill_qscore(isin: str):
+    log("backfill_qscore_start", isin=isin)
+
+    # For each fiscal_date in fundamentals, recompute QScore chain
+    fundamentals = fetch_one(
+        """
+        SELECT COUNT(*) AS n
+        FROM fundamentals_extended
+        WHERE isin = %s
+        """,
+        (isin,)
     )
 
-    log('backfill_fundamentals_complete', ticker=ticker)
-    return 1
+    if not fundamentals or fundamentals["n"] == 0:
+        log("qscore_backfill_no_fundamentals", isin=isin)
+        return 0
 
-def run(ticker: str, years: int = 5):
-    d = backfill_daily(ticker, years)
-    f = backfill_fundamentals(ticker)
-    return {'ticker': ticker, 'daily_rows': d, 'fundamentals_rows': f}
+    # qscore_preprocess + qscore_compute already write to correct tables
+    pre = qscore_preprocess(isin)
+    comp = qscore_compute(isin)
+
+    log("backfill_qscore_done", isin=isin)
+    return pre + comp
+
+
+# ---------------------------------------------------------
+# MASTER BACKFILL WORKFLOW
+# ---------------------------------------------------------
+def run(isin: str, years: int = 10):
+    log("backfill_run_start", isin=isin)
+
+    d = backfill_daily(isin, years)
+    f = backfill_fundamentals(isin)
+    q = backfill_qscore(isin)
+
+    out = {
+        "isin": isin,
+        "daily_rows": d,
+        "fundamentals_rows": f,
+        "qscore_rows": q
+    }
+
+    log("backfill_run_complete", **out)
+    return out

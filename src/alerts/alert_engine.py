@@ -1,24 +1,24 @@
-# Guru Codex Seal v1.0 ⟡GK⟡ | GKCI-2025-7F3A2E | Oath: Through every line, leave the world lighter than before.
-# Project: Vegas 2.1 | File: alert_engine.py | Author: Kyle × Guru | Version: 2.1 | Date: 2025-12-04
-
-"""
-Alert Engine
-- Writes alerts into Neon
-- Forwards critical alerts to AWS SNS
-"""
-
-
 # Guru Codex Seal v1.0 ⟡GK⟡ | GKCI-2025-7F3A2E
-# Project: Vegas 2.1 | File: alerts_engine.py | Version: 2.1
+# Project: Vegas 2.2 | File: alert_engine.py | Version: 2.2 (ISIN-first)
 
-import src.core.database as db
-import datetime
+"""
+Alert Engine (ISIN-first)
+Three alert domains:
+  1) Strategy threshold crossings
+  2) QScore changes > 5
+  3) Portfolio events (open/close/resize/PnL)
+Writes into alert_events (ISIN-based).
+"""
+
 import json
+import datetime
+import src.core.database as db
+from src.core.logging import log
 
 
-# ------------------------------------
-# Strategy threshold classification
-# ------------------------------------
+# ---------------------------------------------------------
+# SIGNAL CLASSIFICATION
+# ---------------------------------------------------------
 def classify_signal(score: float):
     if score is None:
         return None
@@ -33,200 +33,168 @@ def classify_signal(score: float):
     return "HOLD"
 
 
-# ------------------------------------
-# Utility: write alert event
-# ------------------------------------
-def _write_alert(ticker, event_type, severity, message, details=None):
+# ---------------------------------------------------------
+# Write alert (ISIN-first)
+# ---------------------------------------------------------
+def _write_alert(isin, event_type, severity, message, details=None):
     db.execute(
         """
-        INSERT INTO alert_events (ticker, event_type, severity, message, details)
-        VALUES (%s, %s, %s, %s, %s)
+        INSERT INTO alert_events (isin, event_type, severity, message, details, ts)
+        VALUES (%s,%s,%s,%s,%s,NOW())
         """,
-        (ticker, event_type, severity, message, json.dumps(details or {}))
+        (isin, event_type, severity, message, json.dumps(details or {}))
     )
 
 
-# ------------------------------------
-# Main alert processor per ticker
-# ------------------------------------
-def process_alerts_for_ticker(ticker: str):
-    """
-    Called by supervisor after strategy_compute and portfolio_sync.
-    Evaluates 3 domains of alerts:
-       1) Strategy threshold crossings
-       2) QScore change > 5
-       3) Portfolio open/close/size/PnL alerts
-    """
+# ---------------------------------------------------------
+# Main processor for one ISIN
+# ---------------------------------------------------------
+def process_alerts_for_isin(isin: str):
+    log("alert_engine_start", isin=isin)
 
-    # -----------------------------------
-    # 1) STRATEGY THRESHOLD CROSSINGS
-    # -----------------------------------
-    strat_rows = db.fetch_all(
+    # -----------------------------------------------------
+    # 1) STRATEGY THRESHOLD ALERTS
+    # -----------------------------------------------------
+    strat = db.fetch_all(
         """
         SELECT score, timestamp
         FROM strategy_events_raw
-        WHERE ticker = %s
+        WHERE isin = %s
         ORDER BY timestamp DESC
         LIMIT 2
         """,
-        (ticker,)
+        (isin,)
     )
 
-    if len(strat_rows) == 2:
-        current = strat_rows[0]["score"]
-        previous = strat_rows[1]["score"]
+    if len(strat) == 2:
+        cur = strat[0]["score"]
+        prev = strat[1]["score"]
 
-        signal_now = classify_signal(current)
-        signal_prev = classify_signal(previous)
+        s_now = classify_signal(cur)
+        s_prev = classify_signal(prev)
 
-        if signal_now != signal_prev:
-            if signal_now != "HOLD":
-                _write_alert(
-                    ticker,
-                    event_type=signal_now,
-                    severity="HIGH" if signal_now in ("STRONG_BUY", "STRONG_SELL") else "MEDIUM",
-                    message=f"{ticker} changed from {signal_prev} → {signal_now}",
-                    details={"previous": previous, "current": current}
-                )
+        if s_now != s_prev:
+            _write_alert(
+                isin,
+                event_type="STRATEGY_SIGNAL",
+                severity="HIGH" if s_now in ("STRONG_BUY", "STRONG_SELL") else "MEDIUM",
+                message=f"{isin}: strategy moved {s_prev} → {s_now}",
+                details={"previous": prev, "current": cur}
+            )
 
-    # -----------------------------------
-    # 2) QSCORE CHANGE ALERT
-    # -----------------------------------
+    # -----------------------------------------------------
+    # 2) QSCORE CHANGE > 5
+    # -----------------------------------------------------
     qrows = db.fetch_all(
         """
         SELECT composite_qscore
         FROM qscore_computed
-        WHERE ticker = %s
+        WHERE isin = %s
         ORDER BY fiscal_date DESC
         LIMIT 2
         """,
-        (ticker,)
+        (isin,)
     )
 
     if len(qrows) == 2:
-        q_now = qrows[0]["composite_qscore"]
-        q_prev = qrows[1]["composite_qscore"]
-        delta = abs(q_now - q_prev)
+        q1 = qrows[0]["composite_qscore"]
+        q0 = qrows[1]["composite_qscore"]
+        delta = q1 - q0
 
-        if delta > 5:
+        if abs(delta) > 5:
             _write_alert(
-                ticker,
+                isin,
                 event_type="QSCORE_CHANGE",
                 severity="MEDIUM",
-                message=f"QScore shifted by {delta:.1f} points",
-                details={"previous": q_prev, "current": q_now, "delta": delta}
+                message=f"{isin}: QScore changed {q0} → {q1}",
+                details={"previous": q0, "current": q1, "delta": delta}
             )
 
-    # -----------------------------------
-    # 3) PORTFOLIO ALERTS
-    # -----------------------------------
-    # Live snapshot
+    # -----------------------------------------------------
+    # 3) PORTFOLIO ALERTS (ISIN-first)
+    # -----------------------------------------------------
+
+    # Live enriched view
     live = db.fetch_all(
         """
         SELECT deal_id, size, profit
         FROM portfolio_positions_enriched
-        WHERE ticker = %s
+        WHERE isin = %s
         """,
-        (ticker,)
+        (isin,)
     )
 
-    # Historical last snapshot containing this ticker
+    # Latest historical snapshots
     hist = db.fetch_all(
         """
         SELECT deal_id, size, profit
         FROM portfolio_positions
-        WHERE ticker = %s
+        WHERE isin = %s
         ORDER BY timestamp DESC
         LIMIT 20
         """,
-        (ticker,)
+        (isin,)
     )
 
-    # Build lookup maps
     live_map = {r["deal_id"]: r for r in live}
     hist_map = {r["deal_id"]: r for r in hist}
 
-    # A) New positions
+    # A) Position opened
     for deal in live_map:
         if deal not in hist_map:
             _write_alert(
-                ticker,
+                isin,
                 event_type="POSITION_OPEN",
                 severity="MEDIUM",
-                message=f"Opened new position {deal}",
+                message=f"{isin}: opened position {deal}",
                 details={"deal_id": deal}
             )
 
-    # B) Closed positions
+    # B) Position closed
     for deal in hist_map:
         if deal not in live_map:
             _write_alert(
-                ticker,
+                isin,
                 event_type="POSITION_CLOSED",
                 severity="MEDIUM",
-                message=f"Closed position {deal}",
+                message=f"{isin}: closed position {deal}",
                 details={"deal_id": deal}
             )
 
-    # C) Resized positions
-    for deal, lrow in live_map.items():
+    # C) Position resized > 20%
+    for deal, l in live_map.items():
         if deal in hist_map:
-            old_size = float(hist_map[deal]["size"])
-            new_size = float(lrow["size"])
-            if old_size > 0:
-                change = abs(new_size - old_size) / old_size
+            old = float(hist_map[deal]["size"])
+            new = float(l["size"])
+            if old > 0:
+                change = abs(new - old) / old
                 if change > 0.2:
                     _write_alert(
-                        ticker,
+                        isin,
                         event_type="POSITION_RESIZED",
                         severity="LOW",
-                        message=f"Position {deal} size changed by {change*100:.1f}%",
-                        details={"old_size": old_size, "new_size": new_size}
+                        message=f"{isin}: position {deal} resized by {change*100:.1f}%",
+                        details={"old": old, "new": new}
                     )
 
-    # D/E) PnL Alerts
-    for deal, lrow in live_map.items():
-        profit = float(lrow["profit"])
+    # D) PnL alerts
+    for deal, l in live_map.items():
+        profit = float(l["profit"])
         if profit < -5:
             _write_alert(
-                ticker,
+                isin,
                 event_type="LOSS_ALERT",
                 severity="HIGH",
-                message=f"Unrealized loss alert: {profit}",
+                message=f"{isin}: loss alert {profit}",
                 details={"deal_id": deal}
             )
         elif profit > 5:
             _write_alert(
-                ticker,
+                isin,
                 event_type="GAIN_ALERT",
                 severity="MEDIUM",
-                message=f"Unrealized gain alert: {profit}",
+                message=f"{isin}: gain alert {profit}",
                 details={"deal_id": deal}
             )
 
-    return {"ticker": ticker, "alerts_processed": True}
-
-
-
-
-#import boto3
-#from src.core.database import execute
-#from src.core.logging import log
-#from src.core.config import Config
-#
-#sns = boto3.client('sns')
-#SNS_TOPIC = Config.get('SNS_ALERTS_TOPIC')
-#
-#def send_alert(level: str, message: str, meta: dict = None):
-#    meta = meta or {}
-#    execute(
-#        "INSERT INTO alerts (level, message, meta, ts) VALUES (%s,%s,%s,NOW())",
-#        (level, message, str(meta)),
-#    )
-#    log('alert_recorded', level=level, message=message)
-#
- #   if level.lower() == 'critical' and SNS_TOPIC:
-#        sns.publish(TopicArn=SNS_TOPIC, Message=message)
-#        log('alert_sns_sent', message=message)
-#
-#    return {'status': 'sent', 'level': level}
+    return {"isin": isin, "alerts_processed": True}

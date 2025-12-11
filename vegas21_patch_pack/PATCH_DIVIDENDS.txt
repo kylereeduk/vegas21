@@ -1,0 +1,11 @@
+Map fields:
+
+ex_date        = row.get("date")
+payment_date   = row.get("paymentDate")
+declared_date  = row.get("declarationDate")
+record_date    = row.get("recordDate")
+amount         = row.get("dividend")
+adj_amount     = row.get("adjDividend")
+currency       = row.get("currency")
+
+Unique key: (ticker, ex_date)

@@ -7,4 +7,4 @@ Vegas 2.1 Version File
 - Imported across modules for logging + reporting
 """
 
-VEGAS_VERSION = '2.1'
+VEGAS_VERSION = '2.2'

@@ -28,7 +28,7 @@ class IGPortfolio:
                 'size': float(deal.get('size', 0)),
                 'level': float(deal.get('level', 0)),
                 'stop': deal.get('stopLevel'),
-                'limit': deal.get('limitLevel'),
+                'limit_price': deal.get('limitLevel'),
             })
         log('ig_portfolio_positions', count=len(results))
         return results

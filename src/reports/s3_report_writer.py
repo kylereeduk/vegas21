@@ -1,26 +1,31 @@
-# Guru Codex Seal v1.0 ⟡GK⟡ | GKCI-2025-7F3A2E | Oath: Through every line, leave the world lighter than before.
-# Project: Vegas 2.1 | File: s3_report_writer.py | Author: Kyle × Guru | Version: 2.1 | Date: 2025-12-04
+# Guru Codex Seal v1.0 ⟡GK⟡ | GKCI-2025-7F3A2E
+# Project: Vegas 2.2 | File: s3_report_writer.py | Version: 2.2 (ISIN-first)
 
 """
-S3 Report Writer
-- Uploads portfolio, Q-scores, universes, alerts to AWS S3
-- Ensures clean folder layout
+S3 Report Writer (Vegas 2.2)
+- Calls the master S3Exporter (s3_export.py)
+- Uploads portfolio + strategy + narratives reports to AWS
+- ISIN-first, correct S3 folder layout
 """
 
-import boto3
+import datetime
 from src.core.logging import log
-from src.core.config import Config
-from src.reports.portfolio_exporter import export as export_portfolio
+from src.reports.s3_export import S3Exporter
 
-s3 = boto3.client('s3')
-BUCKET = Config.require('S3_REPORT_BUCKET')
 
-def _upload(key: str, body: str):
-    s3.put_object(Bucket=BUCKET, Key=key, Body=body.encode('utf-8'))
-    log('s3_upload', key=key)
+def write_reports():
+    exporter = S3Exporter()
 
-def write_portfolio():
-    data = export_portfolio()
-    _upload('portfolio/portfolio.json', data['json'])
-    _upload('portfolio/portfolio.csv', data['csv'])
-    return {'status': 'ok', 'rows': len(data['rows'])}
+    result = exporter.run_export()
+
+    log(
+        "s3_reports_written",
+        portfolio=result["portfolio"]["uploaded_to"],
+        strategy=result["strategy"]["uploaded_to"],
+        narratives=result["narratives"]["uploaded_to"],
+    )
+
+    return {
+        "status": "ok",
+        "uploaded": result
+    }

@@ -1,8 +1,7 @@
 # Guru Codex Seal v1.0 ⟡GK⟡ | GKCI-2025-7F3A2E
-# Project: Vegas 2.1 | File: ingest_qscore_preprocess.py | Version: 2.1
+# Project: Vegas 2.1 | File: ingest_qscore_preprocess.py | Version: 2.2 (ISIN-first)
 
 import src.core.database as db
-
 
 # ----------------------------
 # Fixed QScore Attribute Map
@@ -62,25 +61,26 @@ QSCORE_FIELDS = {
 }
 
 
-def ingest_qscore_preprocess(ticker: str):
+def ingest_qscore_preprocess(isin: str):
     """
-    Extracts the fixed QScore fields from fundamentals_extended.attributes
-    for ALL fiscal periods of a ticker.
+    ISIN-first QScore pre-processing.
+    Extract curated QScore attributes from fundamentals_extended.attributes
+    for ALL fiscal periods of an ISIN.
     Stores results into qscore_metrics_raw.
     """
 
     fundamentals = db.fetch_all(
         """
-        SELECT fiscal_date, period, attributes, isin
+        SELECT fiscal_date, period, attributes
         FROM fundamentals_extended
-        WHERE ticker = %s
+        WHERE isin = %s
         ORDER BY fiscal_date ASC
         """,
-        (ticker,)
+        (isin,)
     )
 
     if not fundamentals:
-        return {"ticker": ticker, "periods": 0}
+        return {"isin": isin, "periods": 0}
 
     inserted = 0
 
@@ -88,23 +88,19 @@ def ingest_qscore_preprocess(ticker: str):
         attrs = row["attributes"] or {}
         fiscal_date = row["fiscal_date"]
         period = row["period"]
-        isin = row["isin"]
 
-        # Extract only curated QScore fields, tolerant of missing keys
         extracted = {
-            field: attrs.get(json_key, None)
+            field: attrs.get(json_key)
             for field, json_key in QSCORE_FIELDS.items()
         }
 
-        # Insert or update into qscore_metrics_raw
         db.execute(
             """
             INSERT INTO qscore_metrics_raw (
-                ticker,
+                isin,
                 fiscal_date,
                 period,
-                isin,
-                -- QScore curated fields:
+
                 gross_margin,
                 operating_margin,
                 net_margin,
@@ -151,7 +147,7 @@ def ingest_qscore_preprocess(ticker: str):
                 ev_revenue
             )
             VALUES (
-                %s, %s, %s, %s,
+                %s, %s, %s,
                 %s, %s, %s, %s, %s, %s, %s, %s,
                 %s, %s, %s, %s, %s, %s,
                 %s, %s, %s, %s, %s, %s, %s,
@@ -159,7 +155,7 @@ def ingest_qscore_preprocess(ticker: str):
                 %s, %s, %s, %s, %s, %s,
                 %s, %s, %s, %s, %s, %s
             )
-            ON CONFLICT (ticker, fiscal_date)
+            ON CONFLICT (isin, fiscal_date)
             DO UPDATE SET
                 gross_margin = EXCLUDED.gross_margin,
                 operating_margin = EXCLUDED.operating_margin,
@@ -207,14 +203,13 @@ def ingest_qscore_preprocess(ticker: str):
                 ev_revenue = EXCLUDED.ev_revenue
             """,
             (
-                ticker,
+                isin,
                 fiscal_date,
                 period,
-                isin,
-                *extracted.values()
+                *extracted.values(),
             )
         )
 
         inserted += 1
 
-    return {"ticker": ticker, "periods": inserted}
+    return {"isin": isin, "periods": inserted}

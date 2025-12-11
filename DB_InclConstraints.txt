@@ -1,0 +1,328 @@
+#	table_name	constraint_type	column_name	foreign_table	foreign_column
+1	alert_events	CHECK			
+2	alert_events	PRIMARY KEY	id	alert_events	id
+3	alert_subscriptions	CHECK			
+4	alert_subscriptions	CHECK			
+5	alert_subscriptions	CHECK			
+6	alert_subscriptions	PRIMARY KEY	id	alert_subscriptions	id
+7	alerts	CHECK			
+8	alerts	PRIMARY KEY	id	alerts	id
+9	analytics_candlestick_patterns	CHECK			
+10	analytics_candlestick_patterns	CHECK			
+11	analytics_candlestick_patterns	CHECK			
+12	analytics_candlestick_patterns	CHECK			
+13	analytics_candlestick_patterns	CHECK			
+14	analytics_candlestick_patterns	CHECK			
+15	analytics_candlestick_patterns	PRIMARY KEY	id	analytics_candlestick_patterns	id
+16	analytics_candlestick_patterns	UNIQUE	isin	analytics_candlestick_patterns	candle_time
+17	analytics_candlestick_patterns	UNIQUE	isin	analytics_candlestick_patterns	pattern_name
+18	analytics_candlestick_patterns	UNIQUE	isin	analytics_candlestick_patterns	isin
+19	analytics_candlestick_patterns	UNIQUE	pattern_name	analytics_candlestick_patterns	candle_time
+20	analytics_candlestick_patterns	UNIQUE	pattern_name	analytics_candlestick_patterns	isin
+21	analytics_candlestick_patterns	UNIQUE	pattern_name	analytics_candlestick_patterns	pattern_name
+22	analytics_candlestick_patterns	UNIQUE	candle_time	analytics_candlestick_patterns	pattern_name
+23	analytics_candlestick_patterns	UNIQUE	candle_time	analytics_candlestick_patterns	isin
+24	analytics_candlestick_patterns	UNIQUE	candle_time	analytics_candlestick_patterns	candle_time
+25	analytics_correlation_daily	CHECK			
+26	analytics_correlation_daily	CHECK			
+27	analytics_correlation_daily	CHECK			
+28	analytics_correlation_daily	CHECK			
+29	analytics_correlation_daily	CHECK			
+30	analytics_correlation_daily	CHECK			
+31	analytics_correlation_daily	CHECK			
+32	analytics_correlation_daily	PRIMARY KEY	id	analytics_correlation_daily	id
+33	analytics_correlation_daily	UNIQUE	isin_secondary	analytics_correlation_daily	calculated_on
+34	analytics_correlation_daily	UNIQUE	isin_primary	analytics_correlation_daily	isin_secondary
+35	analytics_correlation_daily	UNIQUE	isin_primary	analytics_correlation_daily	isin_primary
+36	analytics_correlation_daily	UNIQUE	isin_primary	analytics_correlation_daily	calculated_on
+37	analytics_correlation_daily	UNIQUE	calculated_on	analytics_correlation_daily	lookback_days
+38	analytics_correlation_daily	UNIQUE	calculated_on	analytics_correlation_daily	isin_secondary
+39	analytics_correlation_daily	UNIQUE	calculated_on	analytics_correlation_daily	isin_primary
+40	analytics_correlation_daily	UNIQUE	calculated_on	analytics_correlation_daily	calculated_on
+41	analytics_correlation_daily	UNIQUE	lookback_days	analytics_correlation_daily	isin_primary
+42	analytics_correlation_daily	UNIQUE	lookback_days	analytics_correlation_daily	calculated_on
+43	analytics_correlation_daily	UNIQUE	isin_secondary	analytics_correlation_daily	lookback_days
+44	analytics_correlation_daily	UNIQUE	isin_secondary	analytics_correlation_daily	isin_secondary
+45	analytics_correlation_daily	UNIQUE	isin_secondary	analytics_correlation_daily	isin_primary
+46	analytics_correlation_daily	UNIQUE	isin_primary	analytics_correlation_daily	lookback_days
+47	analytics_correlation_daily	UNIQUE	lookback_days	analytics_correlation_daily	lookback_days
+48	analytics_correlation_daily	UNIQUE	lookback_days	analytics_correlation_daily	isin_secondary
+49	analytics_correlations_intraday	CHECK			
+50	analytics_correlations_intraday	CHECK			
+51	analytics_correlations_intraday	CHECK			
+52	analytics_correlations_intraday	CHECK			
+53	analytics_correlations_intraday	CHECK			
+54	analytics_correlations_intraday	PRIMARY KEY	id	analytics_correlations_intraday	id
+55	analytics_correlations_intraday	UNIQUE	base_isin	analytics_correlations_intraday	base_isin
+56	analytics_correlations_intraday	UNIQUE	snapshot_time	analytics_correlations_intraday	base_isin
+57	analytics_correlations_intraday	UNIQUE	snapshot_time	analytics_correlations_intraday	compare_isin
+58	analytics_correlations_intraday	UNIQUE	snapshot_time	analytics_correlations_intraday	snapshot_time
+59	analytics_correlations_intraday	UNIQUE	base_isin	analytics_correlations_intraday	compare_isin
+60	analytics_correlations_intraday	UNIQUE	base_isin	analytics_correlations_intraday	snapshot_time
+61	analytics_correlations_intraday	UNIQUE	compare_isin	analytics_correlations_intraday	base_isin
+62	analytics_correlations_intraday	UNIQUE	compare_isin	analytics_correlations_intraday	compare_isin
+63	analytics_correlations_intraday	UNIQUE	compare_isin	analytics_correlations_intraday	snapshot_time
+64	analytics_etf_targets	CHECK			
+65	analytics_etf_targets	CHECK			
+66	analytics_etf_targets	CHECK			
+67	analytics_etf_targets	CHECK			
+68	analytics_etf_targets	CHECK			
+69	analytics_etf_targets	PRIMARY KEY	id	analytics_etf_targets	id
+70	analytics_etf_targets	UNIQUE	isin	analytics_etf_targets	isin
+71	analytics_etf_targets	UNIQUE	snapshot_time	analytics_etf_targets	snapshot_time
+72	analytics_etf_targets	UNIQUE	snapshot_time	analytics_etf_targets	isin
+73	analytics_etf_targets	UNIQUE	isin	analytics_etf_targets	snapshot_time
+74	analytics_metrics	CHECK			
+75	analytics_metrics	CHECK			
+76	analytics_metrics	CHECK			
+77	analytics_metrics	CHECK			
+78	analytics_metrics	CHECK			
+79	analytics_metrics	CHECK			
+80	analytics_metrics	PRIMARY KEY	id	analytics_metrics	id
+81	analytics_metrics	UNIQUE	metric_time	analytics_metrics	metric_name
+82	analytics_metrics	UNIQUE	metric_time	analytics_metrics	metric_time
+83	analytics_metrics	UNIQUE	metric_time	analytics_metrics	timeframe
+84	analytics_metrics	UNIQUE	timeframe	analytics_metrics	isin
+85	analytics_metrics	UNIQUE	timeframe	analytics_metrics	metric_name
+86	analytics_metrics	UNIQUE	timeframe	analytics_metrics	metric_time
+87	analytics_metrics	UNIQUE	timeframe	analytics_metrics	timeframe
+88	analytics_metrics	UNIQUE	metric_time	analytics_metrics	isin
+89	analytics_metrics	UNIQUE	isin	analytics_metrics	isin
+90	analytics_metrics	UNIQUE	isin	analytics_metrics	metric_name
+91	analytics_metrics	UNIQUE	isin	analytics_metrics	metric_time
+92	analytics_metrics	UNIQUE	isin	analytics_metrics	timeframe
+93	analytics_metrics	UNIQUE	metric_name	analytics_metrics	isin
+94	analytics_metrics	UNIQUE	metric_name	analytics_metrics	metric_name
+95	analytics_metrics	UNIQUE	metric_name	analytics_metrics	metric_time
+96	analytics_metrics	UNIQUE	metric_name	analytics_metrics	timeframe
+97	analytics_narratives	CHECK			
+98	analytics_narratives	CHECK			
+99	analytics_narratives	CHECK			
+100	analytics_narratives	PRIMARY KEY	id	analytics_narratives	id
+101	analytics_news_events	CHECK			
+102	analytics_news_events	CHECK			
+103	analytics_news_events	CHECK			
+104	analytics_news_events	CHECK			
+105	analytics_news_events	CHECK			
+106	analytics_news_events	PRIMARY KEY	id	analytics_news_events	id
+107	analytics_signal_scores	CHECK			
+108	analytics_signal_scores	CHECK			
+109	analytics_signal_scores	CHECK			
+110	analytics_signal_scores	CHECK			
+111	analytics_signal_scores	CHECK			
+112	analytics_signal_scores	CHECK			
+113	analytics_signal_scores	CHECK			
+114	analytics_signal_scores	PRIMARY KEY	id	analytics_signal_scores	id
+115	analytics_signal_scores	UNIQUE	strategy_name	analytics_signal_scores	strategy_name
+116	analytics_signal_scores	UNIQUE	strategy_name	analytics_signal_scores	version_tag
+117	analytics_signal_scores	UNIQUE	version_tag	analytics_signal_scores	isin
+118	analytics_signal_scores	UNIQUE	version_tag	analytics_signal_scores	signal_time
+119	analytics_signal_scores	UNIQUE	version_tag	analytics_signal_scores	strategy_name
+120	analytics_signal_scores	UNIQUE	version_tag	analytics_signal_scores	version_tag
+121	analytics_signal_scores	UNIQUE	strategy_name	analytics_signal_scores	signal_time
+122	analytics_signal_scores	UNIQUE	strategy_name	analytics_signal_scores	isin
+123	analytics_signal_scores	UNIQUE	signal_time	analytics_signal_scores	version_tag
+124	analytics_signal_scores	UNIQUE	signal_time	analytics_signal_scores	strategy_name
+125	analytics_signal_scores	UNIQUE	signal_time	analytics_signal_scores	signal_time
+126	analytics_signal_scores	UNIQUE	signal_time	analytics_signal_scores	isin
+127	analytics_signal_scores	UNIQUE	isin	analytics_signal_scores	version_tag
+128	analytics_signal_scores	UNIQUE	isin	analytics_signal_scores	strategy_name
+129	analytics_signal_scores	UNIQUE	isin	analytics_signal_scores	signal_time
+130	analytics_signal_scores	UNIQUE	isin	analytics_signal_scores	isin
+131	analytics_sr_levels	CHECK			
+132	analytics_sr_levels	CHECK			
+133	analytics_sr_levels	CHECK			
+134	analytics_sr_levels	CHECK			
+135	analytics_sr_levels	CHECK			
+136	analytics_sr_levels	CHECK			
+137	analytics_sr_levels	CHECK			
+138	analytics_sr_levels	CHECK			
+139	analytics_sr_levels	CHECK			
+140	analytics_sr_levels	PRIMARY KEY	id	analytics_sr_levels	id
+141	analytics_sr_levels	UNIQUE	isin	analytics_sr_levels	rank_order
+142	analytics_sr_levels	UNIQUE	rank_order	analytics_sr_levels	timeframe
+143	analytics_sr_levels	UNIQUE	rank_order	analytics_sr_levels	rank_order
+144	analytics_sr_levels	UNIQUE	rank_order	analytics_sr_levels	isin
+145	analytics_sr_levels	UNIQUE	timeframe	analytics_sr_levels	isin
+146	analytics_sr_levels	UNIQUE	timeframe	analytics_sr_levels	rank_order
+147	analytics_sr_levels	UNIQUE	isin	analytics_sr_levels	timeframe
+148	analytics_sr_levels	UNIQUE	isin	analytics_sr_levels	isin
+149	analytics_sr_levels	UNIQUE	timeframe	analytics_sr_levels	timeframe
+150	analytics_strategy_signals	CHECK			
+151	analytics_strategy_signals	CHECK			
+152	analytics_strategy_signals	CHECK			
+153	analytics_strategy_signals	CHECK			
+154	analytics_strategy_signals	CHECK			
+155	analytics_strategy_signals	CHECK			
+156	analytics_strategy_signals	CHECK			
+157	analytics_strategy_signals	CHECK			
+158	analytics_strategy_signals	CHECK			
+159	analytics_strategy_signals	CHECK			
+160	analytics_strategy_signals	PRIMARY KEY	id	analytics_strategy_signals	id
+161	analytics_strategy_signals	UNIQUE	signal_time	analytics_strategy_signals	signal_time
+162	analytics_strategy_signals	UNIQUE	signal_time	analytics_strategy_signals	strategy_name
+163	analytics_strategy_signals	UNIQUE	strategy_name	analytics_strategy_signals	isin
+164	analytics_strategy_signals	UNIQUE	isin	analytics_strategy_signals	isin
+165	analytics_strategy_signals	UNIQUE	isin	analytics_strategy_signals	signal_time
+166	analytics_strategy_signals	UNIQUE	isin	analytics_strategy_signals	strategy_name
+167	analytics_strategy_signals	UNIQUE	signal_time	analytics_strategy_signals	isin
+168	analytics_strategy_signals	UNIQUE	strategy_name	analytics_strategy_signals	signal_time
+169	analytics_strategy_signals	UNIQUE	strategy_name	analytics_strategy_signals	strategy_name
+170	cost_metrics	CHECK			
+171	cost_metrics	PRIMARY KEY	ts	cost_metrics	ts
+172	daily_prices	CHECK			
+173	daily_prices	CHECK			
+174	daily_prices	CHECK			
+175	daily_prices	PRIMARY KEY	id	daily_prices	id
+176	daily_prices	UNIQUE	ticker	daily_prices	ticker
+177	daily_prices	UNIQUE	date	daily_prices	date
+178	daily_prices	UNIQUE	date	daily_prices	ticker
+179	daily_prices	UNIQUE	ticker	daily_prices	date
+180	daily_prices	UNIQUE	ticker	daily_prices	date
+181	daily_prices	UNIQUE	ticker	daily_prices	ticker
+182	daily_prices	UNIQUE	date	daily_prices	ticker
+183	daily_prices	UNIQUE	date	daily_prices	date
+184	dividends	CHECK			
+185	dividends	CHECK			
+186	dividends	PRIMARY KEY	id	dividends	id
+187	dividends	UNIQUE	ticker	dividends	ex_date
+188	dividends	UNIQUE	ticker	dividends	ticker
+189	dividends	UNIQUE	ex_date	dividends	ex_date
+190	dividends	UNIQUE	ex_date	dividends	ticker
+191	etf_constituents	CHECK			
+192	etf_constituents	CHECK			
+193	etf_constituents	PRIMARY KEY	id	etf_constituents	id
+194	etf_lookup	CHECK			
+195	etf_lookup	CHECK			
+196	etf_lookup	CHECK			
+197	etf_lookup	CHECK			
+198	etf_lookup	PRIMARY KEY	id	etf_lookup	id
+199	etf_map	CHECK			
+200	etf_map	CHECK			
+201	etf_map	CHECK			
+202	etf_map	CHECK			
+203	etf_map	FOREIGN KEY	etf_id	etf_master	id
+204	etf_map	PRIMARY KEY	id	etf_map	id
+205	etf_master	CHECK			
+206	etf_master	CHECK			
+207	etf_master	CHECK			
+208	etf_master	CHECK			
+209	etf_master	PRIMARY KEY	id	etf_master	id
+210	etf_master	UNIQUE	isin	etf_master	isin
+211	fundamentals_extended	CHECK			
+212	fundamentals_extended	CHECK			
+213	fundamentals_extended	CHECK			
+214	fundamentals_extended	PRIMARY KEY	id	fundamentals_extended	id
+215	fundamentals_extended	UNIQUE	ticker	fundamentals_extended	period
+216	fundamentals_extended	UNIQUE	period	fundamentals_extended	ticker
+217	fundamentals_extended	UNIQUE	period	fundamentals_extended	period
+218	fundamentals_extended	UNIQUE	period	fundamentals_extended	fiscal_date
+219	fundamentals_extended	UNIQUE	fiscal_date	fundamentals_extended	ticker
+220	fundamentals_extended	UNIQUE	fiscal_date	fundamentals_extended	period
+221	fundamentals_extended	UNIQUE	fiscal_date	fundamentals_extended	fiscal_date
+222	fundamentals_extended	UNIQUE	ticker	fundamentals_extended	ticker
+223	fundamentals_extended	UNIQUE	ticker	fundamentals_extended	period
+224	fundamentals_extended	UNIQUE	ticker	fundamentals_extended	fiscal_date
+225	fundamentals_extended	UNIQUE	ticker	fundamentals_extended	fiscal_date
+226	fundamentals_extended	UNIQUE	period	fundamentals_extended	ticker
+227	fundamentals_extended	UNIQUE	period	fundamentals_extended	period
+228	fundamentals_extended	UNIQUE	period	fundamentals_extended	fiscal_date
+229	fundamentals_extended	UNIQUE	fiscal_date	fundamentals_extended	ticker
+230	fundamentals_extended	UNIQUE	fiscal_date	fundamentals_extended	period
+231	fundamentals_extended	UNIQUE	fiscal_date	fundamentals_extended	fiscal_date
+232	fundamentals_extended	UNIQUE	ticker	fundamentals_extended	ticker
+233	fundamentals_main	CHECK			
+234	fundamentals_main	PRIMARY KEY	ticker	fundamentals_main	ticker
+235	ingestion_plan	CHECK			
+236	ingestion_plan	PRIMARY KEY	id	ingestion_plan	id
+237	intraday_prices	CHECK			
+238	intraday_prices	CHECK			
+239	intraday_prices	CHECK			
+240	intraday_prices	CHECK			
+241	intraday_prices	PRIMARY KEY	id	intraday_prices	id
+242	intraday_prices	UNIQUE	timestamp	intraday_prices	ticker
+243	intraday_prices	UNIQUE	ticker	intraday_prices	interval
+244	intraday_prices	UNIQUE	ticker	intraday_prices	ticker
+245	intraday_prices	UNIQUE	ticker	intraday_prices	timestamp
+246	intraday_prices	UNIQUE	timestamp	intraday_prices	interval
+247	intraday_prices	UNIQUE	timestamp	intraday_prices	timestamp
+248	intraday_prices	UNIQUE	interval	intraday_prices	interval
+249	intraday_prices	UNIQUE	interval	intraday_prices	ticker
+250	intraday_prices	UNIQUE	interval	intraday_prices	timestamp
+251	intraday_prices	UNIQUE	ticker	intraday_prices	ticker
+252	intraday_prices	UNIQUE	ticker	intraday_prices	timestamp
+253	intraday_prices	UNIQUE	timestamp	intraday_prices	ticker
+254	intraday_prices	UNIQUE	timestamp	intraday_prices	timestamp
+255	node_signal_state	CHECK			
+256	node_signal_state	CHECK			
+257	node_signal_state	CHECK			
+258	node_signal_state	CHECK			
+259	node_signal_state	PRIMARY KEY	id	node_signal_state	id
+260	portfolio_daily_value	CHECK			
+261	portfolio_daily_value	PRIMARY KEY	date	portfolio_daily_value	date
+262	portfolio_positions	CHECK			
+263	portfolio_positions	PRIMARY KEY	epic	portfolio_positions	epic
+264	portfolio_positions_enriched	CHECK			
+265	portfolio_positions_enriched	PRIMARY KEY	dealid	portfolio_positions_enriched	dealid
+266	portfolio_strategy_attribution	CHECK			
+267	portfolio_strategy_attribution	CHECK			
+268	portfolio_strategy_attribution	CHECK			
+269	portfolio_strategy_attribution	CHECK			
+270	portfolio_strategy_attribution	PRIMARY KEY	id	portfolio_strategy_attribution	id
+271	portfolio_transactions	CHECK			
+272	portfolio_transactions	PRIMARY KEY	id	portfolio_transactions	id
+273	qscore_computed	CHECK			
+274	qscore_computed	CHECK			
+275	qscore_computed	CHECK			
+276	qscore_computed	PRIMARY KEY	id	qscore_computed	id
+277	qscore_computed	UNIQUE	ticker	qscore_computed	fiscal_date
+278	qscore_computed	UNIQUE	period	qscore_computed	ticker
+279	qscore_computed	UNIQUE	period	qscore_computed	period
+280	qscore_computed	UNIQUE	period	qscore_computed	fiscal_date
+281	qscore_computed	UNIQUE	fiscal_date	qscore_computed	ticker
+282	qscore_computed	UNIQUE	fiscal_date	qscore_computed	period
+283	qscore_computed	UNIQUE	fiscal_date	qscore_computed	fiscal_date
+284	qscore_computed	UNIQUE	ticker	qscore_computed	ticker
+285	qscore_computed	UNIQUE	ticker	qscore_computed	period
+286	qscore_metrics_raw	CHECK			
+287	qscore_metrics_raw	CHECK			
+288	qscore_metrics_raw	CHECK			
+289	qscore_metrics_raw	PRIMARY KEY	id	qscore_metrics_raw	id
+290	qscore_metrics_raw	UNIQUE	fiscal_date	qscore_metrics_raw	fiscal_date
+291	qscore_metrics_raw	UNIQUE	period	qscore_metrics_raw	ticker
+292	qscore_metrics_raw	UNIQUE	period	qscore_metrics_raw	fiscal_date
+293	qscore_metrics_raw	UNIQUE	fiscal_date	qscore_metrics_raw	ticker
+294	qscore_metrics_raw	UNIQUE	ticker	qscore_metrics_raw	fiscal_date
+295	qscore_metrics_raw	UNIQUE	ticker	qscore_metrics_raw	period
+296	qscore_metrics_raw	UNIQUE	ticker	qscore_metrics_raw	ticker
+297	qscore_metrics_raw	UNIQUE	fiscal_date	qscore_metrics_raw	period
+298	qscore_metrics_raw	UNIQUE	period	qscore_metrics_raw	period
+299	risk_state	CHECK			
+300	risk_state	PRIMARY KEY	key	risk_state	key
+301	schema_version	CHECK			
+302	schema_version	PRIMARY KEY	version	schema_version	version
+303	strategy_events	CHECK			
+304	strategy_events	PRIMARY KEY	id	strategy_events	id
+305	supervisor_events	CHECK			
+306	supervisor_events	PRIMARY KEY	id	supervisor_events	id
+307	symbol_alias	CHECK			
+308	symbol_alias	CHECK			
+309	symbol_alias	CHECK			
+310	symbol_alias	CHECK			
+311	symbol_alias	CHECK			
+312	symbol_alias	PRIMARY KEY	id	symbol_alias	id
+313	symbol_alias	UNIQUE	alias_type	symbol_alias	alias_type
+314	symbol_alias	UNIQUE	alias_type	symbol_alias	alias_value
+315	symbol_alias	UNIQUE	alias_value	symbol_alias	alias_value
+316	symbol_alias	UNIQUE	alias_value	symbol_alias	alias_type
+317	symbol_catalog	CHECK			
+318	symbol_catalog	PRIMARY KEY	ticker	symbol_catalog	ticker
+319	symbol_catalog	UNIQUE	isin	symbol_catalog	isin
+320	universe_cache	CHECK			
+321	universe_cache	CHECK			
+322	universe_cache	FOREIGN KEY	universe_name	universe_registry	universe_name
+323	universe_cache	PRIMARY KEY	id	universe_cache	id
+324	universe_registry	CHECK			
+325	universe_registry	CHECK			
+326	universe_registry	PRIMARY KEY	id	universe_registry	id
+327	universe_registry	UNIQUE	universe_name	universe_registry	universe_name

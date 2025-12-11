@@ -1,44 +1,75 @@
-# Guru Codex Seal v1.0 ⟡GK⟡ | GKCI-2025-7F3A2E | Oath: Through every line, leave the world lighter than before.
-# Project: Vegas 2.1 | File: lambda_ingest_intraday.py | Author: Kyle × Guru | Version: 2.1 | Date: 2025-12-04
+# Guru Codex Seal v1.0 ⟡GK⟡ | GKCI-2025-7F3A2E
+# Project: Vegas 2.2 | File: lambda_ingest_intraday.py | Version: 2.2 (ISIN-first)
 
 """
-Lambda: Intraday Price Ingestion
-- Fetches intraday candles via FMP stable client
-- Writes normalized records to Neon
+AWS Lambda — Intraday Price Ingestion (ISIN-first)
+- Event contains ISIN (not ticker)
+- Resolve ticker via symbol_catalog
+- Fetch FMP intraday candles (stable endpoint)
+- Store results into intraday_prices using ISIN as primary identity
 """
 
 import json
-from src.services.fmp_client import _get
-from src.core.database import execute
 from src.core.logging import log
+from src.core.database import execute
+from src.core.isin_resolver import isin_to_ticker
+from src.services.fmp_client import _get
+
 
 def handler(event, context):
-    log('intraday_ingest_event', raw=event)
+    log("lambda_intraday_trigger", raw=event)
 
-    for record in event.get('Records', []):
-        body = json.loads(record.get('body', '{}'))
-        ticker = body.get('ticker')
+    for record in event.get("Records", []):
+        body = json.loads(record.get("body", "{}"))
+        isin = body.get("isin")
+        interval = body.get("interval", "5min")  # default, since 1min not available to your plan
 
-        # Intraday endpoint example: /historical-chart/1min/{ticker}
-        data = _get(f"historical-chart/1min/{ticker}")
+        if not isin:
+            log("lambda_intraday_error", reason="missing_isin")
+            continue
 
-        for c in data:
+        ticker = isin_to_ticker(isin)
+        if not ticker:
+            log("lambda_intraday_error", reason="unknown_isin", isin=isin)
+            continue
+
+        # Fetch intraday data (stable)
+        path = f"historical-chart/{interval}/{ticker}"
+        candles = _get(path)
+
+        inserted = 0
+        for c in candles:
             execute(
-                "INSERT INTO intraday_prices (ticker, ts, open, high, low, close, volume)"
-                " VALUES (%s,%s,%s,%s,%s,%s,%s)"
-                " ON CONFLICT (ticker, ts) DO UPDATE SET "
-                "open=EXCLUDED.open, high=EXCLUDED.high, low=EXCLUDED.low, close=EXCLUDED.close, volume=EXCLUDED.volume",
+                """
+                INSERT INTO intraday_prices
+                    (isin, date, interval, open, high, low, close, volume)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s)
+                ON CONFLICT (isin, date, interval) DO UPDATE SET
+                    open   = EXCLUDED.open,
+                    high   = EXCLUDED.high,
+                    low    = EXCLUDED.low,
+                    close  = EXCLUDED.close,
+                    volume = EXCLUDED.volume
+                """,
                 (
-                    ticker,
-                    c.get('date'),  # Intraday timestamp
-                    c.get('open'),
-                    c.get('high'),
-                    c.get('low'),
-                    c.get('close'),
-                    c.get('volume'),
+                    isin,
+                    c.get("date"),
+                    interval,
+                    c.get("open"),
+                    c.get("high"),
+                    c.get("low"),
+                    c.get("close"),
+                    c.get("volume"),
                 ),
             )
+            inserted += 1
 
-        log('intraday_ingest_complete', ticker=ticker, rows=len(data))
+        log(
+            "lambda_intraday_complete",
+            isin=isin,
+            ticker=ticker,
+            interval=interval,
+            rows=inserted
+        )
 
-    return {'status': 'ok'}
+    return {"status": "ok"}

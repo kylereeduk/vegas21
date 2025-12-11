@@ -1,80 +1,71 @@
 # Guru Codex Seal v1.0 ⟡GK⟡ | GKCI-2025-7F3A2E
-# Project: Vegas 2.1 | File: ingest_intraday.py | Version: 2.1
+# Project: Vegas 2.1 | File: ingest_intraday.py | Version: 2.1 (ISIN-first)
 
 import requests
 from datetime import datetime
-from src.core.database import execute
 from src.core.config import Config
+from src.core.database import fetch_one, fetch_all, execute
+from src.core.isin_resolver import isin_to_ticker
 
 BASE = "https://financialmodelingprep.com/stable"
 KEY = Config.require("FMP_API_KEY")
 
 
-def fetch_intraday(symbol: str, interval: str = "1min"):
+def fetch_intraday(isin: str, interval: str = "5min"):
     """
-    Fetch intraday candles from FMP.
-    Endpoint returns a list of rows:
-    [
-      {
-        "date": "2024-11-29 15:35:00",
-        "open": ...,
-        "high": ...,
-        "low": ...,
-        "close": ...,
-        "volume": ...
-      },
-      ...
-    ]
+    Intraday candles require ticker → resolve from ISIN.
+    FMP intraday endpoint (stable):
+      /historical-chart/{interval}/{ticker}
     """
-    url = f"{BASE}/historical-chart/{interval}?symbol={symbol}&apikey={KEY}"
+    ticker = isin_to_ticker(isin)
+    if not ticker:
+        return []
+
+    url = f"{BASE}/historical-chart/{interval}?symbol={ticker}&apikey={KEY}"
 
     r = requests.get(url)
     r.raise_for_status()
-
-    data = r.json()
-    if not isinstance(data, list) or len(data) == 0:
-        return None
-
-    return data
+    return r.json() or []
 
 
-def ingest_intraday(symbol: str, interval: str = "1min"):
+def ingest_intraday(isin: str, interval: str = "5min"):
     """
-    Insert intraday candles into intraday_prices.
-    Primary key: (ticker, timestamp)
+    Store ISIN-based intraday candles.
+    Unique key = (isin, date, interval)
     """
-    rows = fetch_intraday(symbol, interval)
+    rows = fetch_intraday(isin, interval)
+    inserted = 0
 
-    if not rows:
-        return {"symbol": symbol, "interval": interval, "inserted": 0}
-
-    count = 0
+    sql = """
+        INSERT INTO intraday_prices
+            (isin, date, interval, open, high, low, close, volume)
+        VALUES (%s,%s,%s,%s,%s,%s,%s,%s)
+        ON CONFLICT (isin, date, interval) DO NOTHING;
+    """
 
     for row in rows:
-        sql = """
-            INSERT INTO intraday_prices
-                (ticker, timestamp, open, high, low, close, volume, interval)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-            ON CONFLICT (ticker, timestamp) DO NOTHING
-        """
+        dt_raw = row.get("date")
+        if not dt_raw:
+            continue
 
-        # FMP intraday timestamp format: "YYYY-MM-DD HH:MM:SS"
-        ts = row["date"]
+        try:
+            dt = datetime.fromisoformat(dt_raw)
+        except:
+            continue
 
         execute(
             sql,
             (
-                symbol,
-                ts,
-                row["open"],
-                row["high"],
-                row["low"],
-                row["close"],
-                row["volume"],
-                interval
-            )
+                isin,
+                dt,
+                interval,
+                float(row.get("open") or 0),
+                float(row.get("high") or 0),
+                float(row.get("low") or 0),
+                float(row.get("close") or 0),
+                int(float(row.get("volume") or 0)),
+            ),
         )
+        inserted += 1
 
-        count += 1
-
-    return {"symbol": symbol, "interval": interval, "inserted": count}
+    return {"isin": isin, "interval": interval, "inserted": inserted}

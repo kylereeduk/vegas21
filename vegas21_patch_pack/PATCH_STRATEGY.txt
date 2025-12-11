@@ -1,0 +1,4 @@
+Fix HH/HL logic:
+
+hl = intra_rows[-3]["low"] < intra_rows[-2]["low"] < intra_rows[-1]["low"]
+hh = intra_rows[-3]["high"] < intra_rows[-2]["high"] < intra_rows[-1]["high"]

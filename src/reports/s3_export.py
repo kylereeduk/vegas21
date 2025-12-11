@@ -1,5 +1,5 @@
 # Guru Codex Seal v1.0 ⟡GK⟡ | GKCI-2025-7F3A2E
-# Project: Vegas 2.1 | File: s3_export.py | Version: 2.1
+# Project: Vegas 2.2 | File: s3_export.py | Version: 2.2 (ISIN-first)
 
 import json
 import boto3
@@ -21,6 +21,9 @@ class S3Exporter:
             region_name=self.region
         )
 
+    # ---------------------------------------------------------
+    # INTERNAL UPLOAD
+    # ---------------------------------------------------------
     def _upload(self, key: str, payload: dict):
         body = json.dumps(payload, indent=2)
         self.client.put_object(
@@ -31,36 +34,49 @@ class S3Exporter:
         )
         return {"uploaded_to": key}
 
-    # ----------------------------------------
-    # 1. Portfolio Report
-    # ----------------------------------------
+    # ---------------------------------------------------------
+    # 1) PORTFOLIO REPORT  (ISIN-first)
+    # neon table: portfolio_positions_enriched
+    # ---------------------------------------------------------
     def build_portfolio_report(self):
+
         rows = db.fetch_all(
             """
-            SELECT ticker, epic, direction, size, open_level, current_level,
-                   profit, qscore, strategy_score, universes
+            SELECT
+                isin,
+                epic,
+                deal_id,
+                direction,
+                size,
+                level,
+                exposure,
+                profit,
+                timestamp
             FROM portfolio_positions_enriched
-            ORDER BY ticker
+            ORDER BY timestamp DESC
             """
         )
+
         return {
             "timestamp": datetime.datetime.utcnow().isoformat(),
             "positions": rows
         }
 
-    # ----------------------------------------
-    # 2. Strategy Report
-    # ----------------------------------------
+    # ---------------------------------------------------------
+    # 2) STRATEGY REPORT  (ISIN-first)
+    # neon table: strategy_events_raw
+    # ---------------------------------------------------------
     def build_strategy_report(self):
+
         rows = db.fetch_all(
             """
-            SELECT ticker, score, timestamp
+            SELECT isin, score, timestamp
             FROM strategy_events_raw
             WHERE timestamp >= NOW() - interval '1 day'
             ORDER BY timestamp DESC
             """
         )
-        # classify signals
+
         def classify(s):
             if s > 70: return "STRONG_BUY"
             if s > 55: return "BUY"
@@ -69,7 +85,12 @@ class S3Exporter:
             return "HOLD"
 
         signals = [
-            {"ticker": r["ticker"], "score": r["score"], "signal": classify(r["score"])}
+            {
+                "isin": r["isin"],
+                "score": r["score"],
+                "signal": classify(r["score"]),
+                "timestamp": r["timestamp"]
+            }
             for r in rows
         ]
 
@@ -78,10 +99,12 @@ class S3Exporter:
             "signals": signals
         }
 
-    # ----------------------------------------
-    # 3. Narrative Report
-    # ----------------------------------------
+    # ---------------------------------------------------------
+    # 3) NARRATIVE REPORT  (ISIN-first)
+    # neon table: narratives
+    # ---------------------------------------------------------
     def build_narratives_report(self):
+
         row = db.fetch_one(
             """
             SELECT narrative_date, headline, body, details
@@ -106,21 +129,22 @@ class S3Exporter:
             "details": row["details"]
         }
 
-    # ----------------------------------------
-    # Master Export
-    # ----------------------------------------
+    # ---------------------------------------------------------
+    # MASTER EXPORTER
+    # ---------------------------------------------------------
     def run_export(self):
+
         date = datetime.date.today().isoformat()
-
-        portfolio_payload = self.build_portfolio_report()
-        strategy_payload = self.build_strategy_report()
-        narratives_payload = self.build_narratives_report()
-
         folder = f"vegas/reports/{date}/"
 
-        out = {}
-        out["portfolio"] = self._upload(folder + "report_portfolio.json", portfolio_payload)
-        out["strategy"] = self._upload(folder + "report_strategy.json", strategy_payload)
-        out["narratives"] = self._upload(folder + "report_narratives.json", narratives_payload)
+        portfolio_payload  = self.build_portfolio_report()
+        strategy_payload   = self.build_strategy_report()
+        narrative_payload  = self.build_narratives_report()
+
+        out = {
+            "portfolio":  self._upload(folder + "report_portfolio.json",   portfolio_payload),
+            "strategy":   self._upload(folder + "report_strategy.json",    strategy_payload),
+            "narratives": self._upload(folder + "report_narratives.json",  narrative_payload),
+        }
 
         return out

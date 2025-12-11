@@ -1,48 +1,43 @@
-# Guru Codex Seal v1.0 ⟡GK⟡ | GKCI-2025-7F3A2E | Oath: Through every line, leave the world lighter than before.
-# Project: Vegas 2.1 | File: lambda_ingest_fundamentals.py | Author: Kyle × Guru | Version: 2.1 | Date: 2025-12-04
+# Guru Codex Seal v1.0 ⟡GK⟡ | GKCI-2025-7F3A2E
+# Project: Vegas 2.2 | File: lambda_ingest_fundamentals.py | Version: 2.2 (ISIN-first)
 
 """
-Lambda: Fundamentals Ingestion
-- Fetches fundamentals via FMP stable client
-- Normalizes and stores into Neon fundamentals tables
+AWS Lambda: Fundamentals Ingestion (ISIN-first)
+- Event contains ISIN
+- Resolve ticker
+- Fetch all fundamentals via ingest_fundamentals() pipeline
 """
 
 import json
-from src.services.fmp_client import get_fundamentals
-from src.core.database import execute
 from src.core.logging import log
+from src.core.isin_resolver import isin_to_ticker
+from src.ingest.ingest_fundamentals import ingest_fundamentals
+
 
 def handler(event, context):
-    log('fundamentals_ingest_event', raw=event)
+    log("lambda_fundamentals_trigger", raw=event)
 
-    for record in event.get('Records', []):
-        body = json.loads(record.get('body', '{}'))
-        ticker = body.get('ticker')
-        data = get_fundamentals(ticker)
+    for record in event.get("Records", []):
+        body = json.loads(record.get("body", "{}"))
+        isin = body.get("isin")
 
-        if not data:
-            log('fundamentals_empty', ticker=ticker)
+        if not isin:
+            log("lambda_fundamentals_error", reason="missing_isin")
             continue
 
-        f = data[0] if isinstance(data, list) else data
+        ticker = isin_to_ticker(isin)
+        if not ticker:
+            log("lambda_fundamentals_error", reason="unknown_isin", isin=isin)
+            continue
 
-        execute(
-            "INSERT INTO fundamentals_main (ticker, name, sector, industry, currency, exchange, ipoDate)"
-            " VALUES (%s,%s,%s,%s,%s,%s,%s)"
-            " ON CONFLICT (ticker) DO UPDATE SET "
-            "name=EXCLUDED.name, sector=EXCLUDED.sector, industry=EXCLUDED.industry,"
-            "currency=EXCLUDED.currency, exchange=EXCLUDED.exchange, ipoDate=EXCLUDED.ipoDate",
-            (
-                ticker,
-                f.get('companyName'),
-                f.get('sector'),
-                f.get('industry'),
-                f.get('currency'),
-                f.get('exchangeShortName'),
-                f.get('ipoDate'),
-            ),
+        # Run full fundamentals ingestion pipeline
+        result = ingest_fundamentals(isin)
+
+        log(
+            "lambda_fundamentals_complete",
+            isin=isin,
+            ticker=ticker,
+            inserted=result.get("inserted", 0)
         )
 
-        log('fundamentals_ingest_complete', ticker=ticker)
-
-    return {'status': 'ok'}
+    return {"status": "ok"}

@@ -1,47 +1,56 @@
-# Guru Codex Seal v1.0 ⟡GK⟡ | GKCI-2025-7F3A2E | Oath: Through every line, leave the world lighter than before.
-# Project: Vegas 2.1 | File: fmp_client.py | Author: Kyle × Guru | Version: 2.1 | Date: 2025-12-04
+# Guru Codex Seal v1.0 ⟡GK⟡ | GKCI-2025-7F3A2E
+# Project: Vegas 2.1 | File: fmp_client.py | Version: 2.2 (ISIN-first)
 
 """
-Vegas 2.1 FMP Client (Stable Endpoint)
-- Uses /stable/ endpoints only
-- Automatic retry
-- Quota-aware (Batch 13 integration-ready)
+Vegas 2.2 FMP Client (Stable Endpoint Only)
+- Strictly uses /stable/ endpoints.
+- No retry decorator (your project has no retry module).
+- Pure thin wrapper used by ingestion modules.
 """
 
 import requests
 from typing import Dict, Any
-from ..core.config import Config
-from ..core.logging import log
-from ..core.exceptions import APICallError
-from ..core.utils.retry import retry
+from src.core.config import Config
+from src.core.logging import log
+from src.core.exceptions import APICallError
 
-BASE_URL = "https://financialmodelingprep.com/stable/"  # All stable endpoints
+BASE = "https://financialmodelingprep.com/stable"
+KEY = Config.require("FMP_API_KEY")
 
-API_KEY = Config.require("FMP_API_KEY")
 
-@retry(attempts=3, delay=0.5)
-def _get(path: str, params: Dict[str, Any] = None) -> Any:
-    if params is None:
-        params = {}
-    params['apikey'] = API_KEY
-
-    url = BASE_URL + path
-    r = requests.get(url, params=params, timeout=10)
+def _get(path: str) -> Any:
+    """Internal GET wrapper."""
+    url = f"{BASE}/{path}?apikey={KEY}"
+    r = requests.get(url, timeout=10)
 
     if r.status_code != 200:
-        log('fmp_error', status=r.status_code, url=url)
-        raise APICallError(f"FMP API error {r.status_code} for {url}")
+        log("fmp_error", url=url, status=r.status_code)
+        raise APICallError(f"FMP error {r.status_code}: {url}")
 
     try:
         return r.json()
     except Exception:
-        raise APICallError(f"Invalid JSON response from {url}")
+        raise APICallError(f"Invalid JSON from FMP: {url}")
 
+
+# ----------------------------------------------------------
+# QUOTE (used by optional live monitoring)
+# ----------------------------------------------------------
 def get_quote(ticker: str):
-    return _get(f"quote/{ticker}")
+    return _get(f"quote?symbol={ticker}")
 
-def get_daily_prices(ticker: str, days: int = 200):
-    return _get(f"historical-price-full/{ticker}", {'serietype': 'line', 'timeseries': days})
 
-def get_fundamentals(ticker: str):
-    return _get(f"profile/{ticker}")
+# ----------------------------------------------------------
+# DAILY PRICES (NOT used by Vegas ingestion — kept for utility)
+# ----------------------------------------------------------
+def get_daily_prices(ticker: str):
+    # Correct stable endpoint:
+    # /stable/historical-price-eod/full?symbol={ticker}
+    return _get(f"historical-price-eod/full?symbol={ticker}")
+
+
+# ----------------------------------------------------------
+# FUNDAMENTALS (not used; Vegas uses ingest_fundamentals.py)
+# ----------------------------------------------------------
+def get_company_profile(ticker: str):
+    return _get(f"profile?symbol={ticker}")

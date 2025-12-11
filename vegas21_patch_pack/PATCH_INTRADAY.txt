@@ -1,0 +1,4 @@
+Replace URL section:
+
+BASE = "https://financialmodelingprep.com"
+url = f"{BASE}/historical-chart/{interval}/{symbol}?apikey={FMP_KEY}"

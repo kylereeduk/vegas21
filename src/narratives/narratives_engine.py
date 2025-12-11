@@ -1,5 +1,5 @@
-# Guru Codex Seal v1.0 ⟡GK⟡ | GKCI-2025-7F3A2E
-# Project: Vegas 2.1 | File: narratives_engine.py | Version: 2.1
+# Guru Codex Seal v1.0 ⟡GK⟡ | GKCI-2025-7F3A2E | Oath: Through every line, leave the world lighter than before.
+# Project: Vegas 2.2 | File: narratives_engine.py | Version: 2.2 (ISIN-first)
 
 import src.core.database as db
 import datetime
@@ -25,7 +25,8 @@ def generate_daily_narrative():
     Creates a single daily narrative summarizing:
     - strategy signal changes
     - qscore changes > 5
-    - portfolio openings/closings/scaling/PnL alerts
+    - portfolio openings/closings/resizes/PnL alerts
+    (ISIN-first version)
     """
 
     today = datetime.date.today()
@@ -36,73 +37,73 @@ def generate_daily_narrative():
     }
 
     # -----------------------------------------------------
-    # 1. Strategy movements today
+    # 1. STRATEGY MOVEMENTS TODAY (ISIN-first)
     # -----------------------------------------------------
-    tickers = db.fetch_all("SELECT DISTINCT ticker FROM strategy_events_raw")
+    isins = db.fetch_all("SELECT DISTINCT isin FROM strategy_events_raw")
 
-    for t in tickers:
-        ticker = t["ticker"]
+    for row in isins:
+        isin = row["isin"]
 
-        rows = db.fetch_all(
+        events = db.fetch_all(
             """
             SELECT score, timestamp
             FROM strategy_events_raw
-            WHERE ticker = %s
+            WHERE isin = %s
             ORDER BY timestamp DESC
             LIMIT 2
             """,
-            (ticker,)
+            (isin,)
         )
 
-        if len(rows) == 2:
-            now = rows[0]["score"]
-            prev = rows[1]["score"]
+        if len(events) == 2:
+            now = events[0]["score"]
+            prev = events[1]["score"]
 
-            sig_now = _classify_signal(now)
-            sig_prev = _classify_signal(prev)
+            s_now = _classify_signal(now)
+            s_prev = _classify_signal(prev)
 
-            if sig_now != sig_prev:
+            if s_now != s_prev:
                 details["strategy_changes"].append({
-                    "ticker": ticker,
-                    "from": sig_prev,
-                    "to": sig_now,
+                    "isin": isin,
+                    "from": s_prev,
+                    "to": s_now,
                     "score_now": now
                 })
 
     # -----------------------------------------------------
-    # 2. QScore changes > 5
+    # 2. QSCORE CHANGES > 5 (ISIN-first)
     # -----------------------------------------------------
-    qtickers = db.fetch_all("SELECT DISTINCT ticker FROM qscore_computed")
+    isins_q = db.fetch_all("SELECT DISTINCT isin FROM qscore_computed")
 
-    for t in qtickers:
-        ticker = t["ticker"]
+    for row in isins_q:
+        isin = row["isin"]
 
-        qrows = db.fetch_all(
+        qs = db.fetch_all(
             """
             SELECT composite_qscore
             FROM qscore_computed
-            WHERE ticker = %s
+            WHERE isin = %s
             ORDER BY fiscal_date DESC
             LIMIT 2
             """,
-            (ticker,)
+            (isin,)
         )
 
-        if len(qrows) == 2:
-            cur = qrows[0]["composite_qscore"]
-            prev = qrows[1]["composite_qscore"]
+        if len(qs) == 2:
+            cur = qs[0]["composite_qscore"]
+            prev = qs[1]["composite_qscore"]
             delta = cur - prev
 
             if abs(delta) > 5:
                 details["qscore_changes"].append({
-                    "ticker": ticker,
+                    "isin": isin,
                     "previous": prev,
                     "current": cur,
                     "delta": delta
                 })
 
     # -----------------------------------------------------
-    # 3. Portfolio events today
+    # 3. PORTFOLIO EVENTS TODAY (ISIN-first)
     # -----------------------------------------------------
     live = db.fetch_all("SELECT * FROM portfolio_positions_enriched")
     hist = db.fetch_all(
@@ -110,7 +111,6 @@ def generate_daily_narrative():
         SELECT *
         FROM portfolio_positions
         WHERE timestamp >= %s
-        ORDER BY timestamp DESC
         """,
         (today,)
     )
@@ -118,59 +118,61 @@ def generate_daily_narrative():
     live_map = {r["deal_id"]: r for r in live}
     hist_map = {r["deal_id"]: r for r in hist}
 
-    # A) openings
+    # A) NEW POSITIONS
     for deal in live_map:
         if deal not in hist_map:
             details["portfolio_changes"].append({
                 "event": "OPEN",
-                "ticker": live_map[deal]["ticker"],
+                "isin": live_map[deal]["isin"],
                 "deal_id": deal,
                 "size": float(live_map[deal]["size"])
             })
 
-    # B) closings
+    # B) CLOSED POSITIONS
     for deal in hist_map:
         if deal not in live_map:
             details["portfolio_changes"].append({
                 "event": "CLOSE",
-                "ticker": hist_map[deal]["ticker"],
+                "isin": hist_map[deal]["isin"],
                 "deal_id": deal
             })
 
-    # C) resize + pnl alerts
-    for deal, lrow in live_map.items():
+    # C) RESIZE + PNL
+    for deal, row_live in live_map.items():
         if deal in hist_map:
-            old = hist_map[deal]
-            old_size = float(old["size"])
-            new_size = float(lrow["size"])
+            row_hist = hist_map[deal]
+
+            old_size = float(row_hist["size"])
+            new_size = float(row_live["size"])
+
             if old_size > 0:
                 if abs(new_size - old_size) / old_size > 0.2:
                     details["portfolio_changes"].append({
                         "event": "RESIZE",
-                        "ticker": lrow["ticker"],
+                        "isin": row_live["isin"],
                         "deal_id": deal,
                         "old_size": old_size,
                         "new_size": new_size
                     })
 
-            profit = float(lrow["profit"])
+            profit = float(row_live["profit"])
             if profit > 5:
                 details["portfolio_changes"].append({
                     "event": "GAIN_ALERT",
-                    "ticker": lrow["ticker"],
+                    "isin": row_live["isin"],
                     "deal_id": deal,
                     "profit": profit
                 })
             elif profit < -5:
                 details["portfolio_changes"].append({
                     "event": "LOSS_ALERT",
-                    "ticker": lrow["ticker"],
+                    "isin": row_live["isin"],
                     "deal_id": deal,
                     "profit": profit
                 })
 
     # -----------------------------------------------------
-    # Build narrative text
+    # NARRATIVE TEXT
     # -----------------------------------------------------
     headline_parts = []
     if details["strategy_changes"]:
@@ -186,36 +188,36 @@ def generate_daily_narrative():
 
     for s in details["strategy_changes"]:
         body_lines.append(
-            f"{s['ticker']} moved from {s['from']} → {s['to']} (score {s['score_now']:.1f})."
+            f"{s['isin']} moved from {s['from']} → {s['to']} (score {s['score_now']:.1f})."
         )
 
     for q in details["qscore_changes"]:
         body_lines.append(
-            f"{q['ticker']} QScore changed from {q['previous']} → {q['current']} (Δ {q['delta']:.1f})."
+            f"{q['isin']} QScore changed from {q['previous']} → {q['current']} (Δ {q['delta']:.1f})."
         )
 
     for p in details["portfolio_changes"]:
         if p["event"] == "OPEN":
-            body_lines.append(f"New position opened in {p['ticker']} (size {p['size']}).")
+            body_lines.append(f"New position opened ({p['isin']}, size {p['size']}).")
         elif p["event"] == "CLOSE":
-            body_lines.append(f"Position closed in {p['ticker']}.")
+            body_lines.append(f"Position closed ({p['isin']}).")
         elif p["event"] == "RESIZE":
             body_lines.append(
-                f"{p['ticker']} position resized {p['old_size']} → {p['new_size']}."
+                f"{p['isin']} resized {p['old_size']} → {p['new_size']}."
             )
         elif p["event"] == "GAIN_ALERT":
             body_lines.append(
-                f"{p['ticker']} showing strong gain: {p['profit']}."
+                f"{p['isin']} showing strong gain: {p['profit']}."
             )
         elif p["event"] == "LOSS_ALERT":
             body_lines.append(
-                f"{p['ticker']} showing notable loss: {p['profit']}."
+                f"{p['isin']} showing loss: {p['profit']}."
             )
 
     body = "\n".join(body_lines) if body_lines else "No notable events today."
 
     # -----------------------------------------------------
-    # Insert into narratives table
+    # INSERT INTO DB (ISIN-first)
     # -----------------------------------------------------
     db.execute(
         """

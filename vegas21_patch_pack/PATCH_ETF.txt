@@ -1,0 +1,4 @@
+Correct FMP endpoint:
+
+url = f"https://financialmodelingprep.com/api/v3/etf-holdings/{symbol}?apikey={FMP_KEY}"
+rows = payload.get("holdings", [])

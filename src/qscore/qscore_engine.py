@@ -1,56 +1,127 @@
-# Guru Codex Seal v1.0 ⟡GK⟡ | GKCI-2025-7F3A2E | Oath: Through every line, leave the world lighter than before.
-# Project: Vegas 2.1 | File: qscore_engine.py | Author: Kyle × Guru | Version: 2.1 | Date: 2025-12-04
+# Guru Codex Seal v1.0 ⟡GK⟡ | GKCI-2025-7F3A2E
+# Project: Vegas 2.2 | File: qscore_engine.py | Version: 2.2 (ISIN-first)
 
 """
-Q‑Score Engine
-- Computes profitability, leverage, efficiency, growth, stability, valuation
-- Writes raw + computed metrics to Neon
+Q-Score Engine (ISIN-first, Vegas 2.2)
+- Reads fundamentals_extended (ISIN + JSON attributes)
+- Extracts QScore components
+- Writes qscore_metrics_raw
+- Computes composite score
+- Writes qscore_computed
 """
 
-from src.core.database import execute
+from src.core.database import fetch_one, execute
 from src.core.logging import log
-from src.services.fmp_client import get_fundamentals
 
-def compute_components(f):
+
+# ---------------------------------------------------------
+# ATTRIBUTE EXTRACTION (JSONB → Components)
+# ---------------------------------------------------------
+def extract_components(attrs: dict):
+    """
+    Map fundamentals JSON -> QScore components.
+    Missing fields default to 0.
+    """
+
     return {
-        'profitability': (f.get('returnOnEquity') or 0),
-        'leverage': (f.get('debtToEquity') or 0),
-        'efficiency': (f.get('returnOnAssets') or 0),
-        'growth': (f.get('revenueGrowth') or 0),
-        'stability': (f.get('beta') or 0),
-        'valuation': (f.get('pe') or 0),
+        "profitability":   attrs.get("returnOnEquity")      or 0,
+        "leverage":        attrs.get("debtToEquity")        or 0,
+        "efficiency":      attrs.get("returnOnAssets")      or 0,
+        "growth":          attrs.get("revenueGrowth")       or 0,
+        "stability":       attrs.get("beta")                or 0,
+        "valuation":       attrs.get("pe")                  or 0,
     }
 
-def score(components):
-    p = components['profitability']
-    l = 1 / (1 + abs(components['leverage']))
-    e = components['efficiency']
-    g = components['growth']
-    s = 1 / (1 + abs(components['stability']))
-    v = 1 / (1 + abs(components['valuation']))
+
+# ---------------------------------------------------------
+# SCORING MODEL
+# ---------------------------------------------------------
+def composite_score(c):
+    """
+    Normalised Q-Score model used in Vegas 2.2.
+    """
+
+    p = c["profitability"]
+    l = 1 / (1 + abs(c["leverage"]))
+    e = c["efficiency"]
+    g = c["growth"]
+    s = 1 / (1 + abs(c["stability"]))
+    v = 1 / (1 + abs(c["valuation"]))
+
     return p + l + e + g + s + v
 
-def run(ticker: str):
-    log('qscore_start', ticker=ticker)
-    data = get_fundamentals(ticker)
-    if not data:
-        log('qscore_no_data', ticker=ticker)
-        return
 
-    f = data[0] if isinstance(data, list) else data
-    c = compute_components(f)
-    q = score(c)
+# ---------------------------------------------------------
+# MAIN PIPELINE
+# ---------------------------------------------------------
+def run(isin: str):
+    log("qscore_start", isin=isin)
 
-    execute(
-        "INSERT INTO qscore_metrics_raw (ticker, date, profitability, leverage, efficiency, growth, stability, valuation)"
-        " VALUES (%s, NOW(), %s,%s,%s,%s,%s,%s)",
-        (ticker, c['profitability'], c['leverage'], c['efficiency'], c['growth'], c['stability'], c['valuation']),
+    # Latest fundamentals row for ISIN
+    row = fetch_one(
+        """
+        SELECT fiscal_date, attributes
+        FROM fundamentals_extended
+        WHERE isin = %s
+        ORDER BY fiscal_date DESC
+        LIMIT 1
+        """,
+        (isin,)
     )
 
+    if not row:
+        log("qscore_no_fundamentals", isin=isin)
+        return {"isin": isin, "status": "no_data"}
+
+    fiscal_date = row["fiscal_date"]
+    attrs = row["attributes"] or {}
+
+    # Extract and score
+    c = extract_components(attrs)
+    q = composite_score(c)
+
+    # -----------------------------------------------------
+    # WRITE RAW METRICS
+    # -----------------------------------------------------
     execute(
-        "INSERT INTO qscore_computed (ticker, date, qscore) VALUES (%s, NOW(), %s)",
-        (ticker, q),
+        """
+        INSERT INTO qscore_metrics_raw
+            (isin, fiscal_date, profitability, leverage, efficiency, growth, stability, valuation)
+        VALUES (%s,%s,%s,%s,%s,%s,%s,%s)
+        ON CONFLICT (isin, fiscal_date) DO UPDATE SET
+            profitability = EXCLUDED.profitability,
+            leverage      = EXCLUDED.leverage,
+            efficiency    = EXCLUDED.efficiency,
+            growth        = EXCLUDED.growth,
+            stability     = EXCLUDED.stability,
+            valuation     = EXCLUDED.valuation
+        """,
+        (
+            isin,
+            fiscal_date,
+            c["profitability"],
+            c["leverage"],
+            c["efficiency"],
+            c["growth"],
+            c["stability"],
+            c["valuation"],
+        )
     )
 
-    log('qscore_complete', ticker=ticker, qscore=q)
-    return {'ticker': ticker, 'qscore': q}
+    # -----------------------------------------------------
+    # WRITE COMPUTED SCORE
+    # -----------------------------------------------------
+    execute(
+        """
+        INSERT INTO qscore_computed
+            (isin, fiscal_date, composite_qscore)
+        VALUES (%s,%s,%s)
+        ON CONFLICT (isin, fiscal_date) DO UPDATE SET
+            composite_qscore = EXCLUDED.composite_qscore
+        """,
+        (isin, fiscal_date, q)
+    )
+
+    log("qscore_complete", isin=isin, qscore=q)
+
+    return {"isin": isin, "fiscal_date": fiscal_date, "qscore": q}

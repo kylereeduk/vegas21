@@ -1,74 +1,31 @@
 # Guru Codex Seal v1.0 ⟡GK⟡ | GKCI-2025-7F3A2E
-# Project: Vegas 2.1 | File: sync_universe.py | Version: 2.1
+# Project: Vegas 2.1 | File: sync_universe.py | Version: 2.1 (ISIN-first)
 
-import src.core.database as db
+from src.core.database import execute, fetch
 
-def sync_universe(universe_name: str):
+def sync_universe(universe_name: str, isins: list[str]):
+    """
+    Universe = authoritative list of ISINs.
+    Enrichment pulls ticker/exchange/asset_type from symbol_catalog.
+    """
 
-    exists = db.fetch_one(
-        "SELECT universe_name FROM universe_registry WHERE universe_name = %s",
-        (universe_name,)
-    )
-    if not exists:
-        raise ValueError(f"Universe '{universe_name}' not found in universe_registry")
+    # 1. Remove old rows for this universe
+    execute("DELETE FROM universe_cache WHERE universe_name = %s", (universe_name,))
 
-    members = db.fetch_all(
+    inserted = 0
+
+    for isin in isins:
+        row = fetch("SELECT ticker, exchange, asset_type FROM symbol_catalog WHERE isin = %s", (isin,))
+
+        ticker = row["ticker"] if row else None
+        exchange = row["exchange"] if row else None
+        asset_type = row["asset_type"] if row else None
+
+        sql = """
+            INSERT INTO universe_cache (isin, ticker, exchange, asset_type, universe_name)
+            VALUES (%s, %s, %s, %s, %s)
         """
-        SELECT isin, ticker, exchange, asset_type
-        FROM universe_cache
-        WHERE universe_name = %s
-        """,
-        (universe_name,)
-    )
-    if not members:
-        return {"universe": universe_name, "updated": 0, "reason": "no members"}
+        execute(sql, (isin, ticker, exchange, asset_type, universe_name))
+        inserted += 1
 
-    catalog = db.fetch_all(
-        """
-        SELECT isin, ticker, exchange, asset_type
-        FROM symbol_catalog
-        """
-    )
-    catalog_map = {row["isin"]: row for row in catalog}
-
-    updated = 0
-
-    for row in members:
-        isin = row["isin"]
-        if isin not in catalog_map:
-            continue
-
-        cat = catalog_map[isin]
-
-        new_ticker     = row["ticker"]     or cat["ticker"]
-        new_exchange   = row["exchange"]   or cat["exchange"]
-        new_asset_type = row["asset_type"] or cat["asset_type"]
-
-        if (
-            new_ticker == row["ticker"]
-            and new_exchange == row["exchange"]
-            and new_asset_type == row["asset_type"]
-        ):
-            continue
-
-        db.execute(
-            """
-            UPDATE universe_cache
-            SET ticker = %s,
-                exchange = %s,
-                asset_type = %s
-            WHERE universe_name = %s
-              AND isin = %s
-            """,
-            (
-                new_ticker,
-                new_exchange,
-                new_asset_type,
-                universe_name,
-                isin
-            )
-        )
-
-        updated += 1
-
-    return {"universe": universe_name, "updated": updated}
+    return {"universe": universe_name, "inserted": inserted}
