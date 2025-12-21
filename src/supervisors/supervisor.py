@@ -6,7 +6,7 @@ from src.ingest.ingest_daily import ingest_daily
 from src.ingest.ingest_intraday import ingest_intraday
 from src.ingest.ingest_fundamentals import ingest_fundamentals
 from src.ingest.ingest_dividends import ingest_dividends
-from src.ingest.ingest_etf_constituents import ingest_etf_constituents
+#from src.ingest.ingest_etf_constituents import ingest_etf_constituents
 from src.core.logging import log
 
 
